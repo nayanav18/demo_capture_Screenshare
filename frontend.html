@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Multi Screenshot AI App</title>
+</head>
+
+<body>
+
+<h2>Screen Share + Multiple Screenshot AI</h2>
+
+<button onclick="startShare()">Share Screen</button>
+<button onclick="takeScreenshot()">Capture Screenshot</button>
+<button onclick="sendAll()">Send All to AI</button>
+
+<br><br>
+
+<video id="video" autoplay style="width:600px; border:2px solid black;"></video>
+
+<div id="output" style="
+    margin-top:20px;
+    padding:10px;
+    border:2px solid black;
+    width:600px;
+    white-space: pre-wrap;
+    background:#f9f9f9;
+"></div>
+
+<script>
+
+let stream = null;
+let screenshots = [];   // ✅ STORE MULTIPLE IMAGES
+
+// ✅ START SCREEN SHARE
+async function startShare() {
+    try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        document.getElementById("video").srcObject = stream;
+    } catch (err) {
+        alert("Screen share failed");
+    }
+}
+
+// ✅ CAPTURE MULTIPLE SCREENSHOTS
+function takeScreenshot() {
+
+    const video = document.getElementById("video");
+
+    if (!stream) {
+        alert("Start screen sharing first!");
+        return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0);
+
+    const image = canvas.toDataURL("image/png");
+
+    // ✅ SAVE TO ARRAY
+    screenshots.push(image);
+
+    alert("Screenshot captured! Total: " + screenshots.length);
+}
+
+// ✅ SEND ALL TO BACKEND
+function sendAll() {
+
+    if (screenshots.length === 0) {
+        alert("Capture at least one screenshot!");
+        return;
+    }
+
+    document.getElementById("output").innerText = "Analyzing multiple screenshots...";
+
+    fetch("http://localhost:8800/upload", {
+        method: "POST",
+        mode: "cors",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ images: screenshots })   // ✅ SEND ARRAY
+    })
+    .then(async res => {
+        const text = await res.text();
+        console.log("Response:", text);
+
+        try {
+            const data = JSON.parse(text);
+            document.getElementById("output").innerText = data.insights;
+        } catch {
+            document.getElementById("output").innerText = "Server error";
+        }
+    })
+    .catch(err => {
+        console.error("ERROR:", err);
+        document.getElementById("output").innerText = "Failed to send screenshots";
+    });
+}
+
+</script>
+
+</body>
+</html>
